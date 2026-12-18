@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ЕСУПП Bonum Food — контроль движения продукции</title>
+<meta name="description" content="План пилотного MVP ЕСУПП Bonum Food: сквозной контроль движения сырья, полуфабрикатов и готовой продукции между производственными участками.">
+<meta name="theme-color" content="#101713">
+<meta name="robots" content="index, follow">
+<meta name="author" content="Bonum Food">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ЕСУПП Bonum Food — контроль движения продукции">
+<meta property="og:description" content="От бесконтрольного движения между участками — к подтверждаемой цепочке передачи, приёмки и учёта расхождений.">
+<meta property="og:image" content="img/preview.png">
+<meta property="og:locale" content="ru_RU">
+<meta property="og:site_name" content="Bonum Food">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ЕСУПП Bonum Food — контроль движения продукции">
+<meta name="twitter:description" content="Пилотный MVP сквозного контроля производственных передач.">
+<meta name="twitter:image" content="img/preview.png">
+<link rel="icon" type="image/png" href="img/preview.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+
+<style>
+/* ЕСУПП: схемы процесса и технической архитектуры */
+.map-wrap{margin:28px 0 18px;display:grid;gap:14px}
+.map-lane{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:stretch}
+.map-lane-name{display:flex;flex-direction:column;justify-content:center;padding:16px;border:1px solid rgba(255,255,255,.13);border-radius:14px;background:rgba(255,255,255,.035)}
+.map-lane-name b{font-size:12px;letter-spacing:.1em;color:#d4e5d8}.map-lane-name small{margin-top:7px;opacity:.65;line-height:1.45}
+.map-nodes{display:flex;align-items:stretch;gap:8px;min-width:0}
+.map-node{position:relative;flex:1;min-width:0;padding:15px 13px;border:1px solid rgba(255,255,255,.14);border-radius:13px;background:rgba(255,255,255,.045)}
+.map-node strong{display:block;font-size:14px;line-height:1.3;margin:7px 0}.map-node p{font-size:12px;line-height:1.45;opacity:.72;margin:0}.map-node small{font-size:10px;letter-spacing:.08em;opacity:.6}
+.map-arrow{align-self:center;opacity:.5;font-size:20px;flex:0 0 14px;text-align:center}
+.map-node.bad{border-color:rgba(231,135,105,.55);background:rgba(231,135,105,.07)}.map-node.good{border-color:rgba(126,190,145,.55);background:rgba(126,190,145,.07)}
+.map-note{padding:14px 17px;border-left:3px solid #d59b62;background:rgba(213,155,98,.08);border-radius:0 12px 12px 0;font-size:13px;line-height:1.55}
+.map-note strong{color:#f0c99e}.map-legend{display:flex;gap:18px;flex-wrap:wrap;font-size:11px;opacity:.72}.legend-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#d59b62}.legend-dot.green{background:#83bd91}.legend-dot.grey{background:#9da9a0}
+.detail-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px;margin-top:22px}.detail-card{padding:20px;border:1px solid rgba(255,255,255,.13);border-radius:16px;background:rgba(255,255,255,.035)}.detail-card h3{margin:0 0 13px}.detail-card p,.detail-card li{font-size:13px;line-height:1.55}.detail-card ul{padding-left:18px;margin:10px 0}.detail-card li{margin:6px 0}
+.mock-screen{border:1px solid rgba(255,255,255,.16);border-radius:13px;overflow:hidden;background:#18231d;color:#eef4ef}.mock-top{padding:11px 14px;background:#24342b;font-size:11px;letter-spacing:.08em;display:flex;justify-content:space-between}.mock-body{padding:16px}.mock-title{font-size:18px;font-weight:800;margin-bottom:14px}.mock-fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}.mock-field{padding:10px;border:1px solid rgba(255,255,255,.13);border-radius:8px}.mock-field small{display:block;opacity:.58;font-size:10px;margin-bottom:5px}.mock-field b{font-size:13px}.mock-status{display:inline-block;margin-top:12px;padding:6px 9px;border-radius:30px;background:rgba(213,155,98,.15);color:#efc99e;font-size:10px;letter-spacing:.06em}
+.stack{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 0}.stack-layer{display:grid;grid-template-columns:130px 1fr;gap:14px;align-items:center;padding:14px 17px;border:1px solid rgba(255,255,255,.13);border-radius:13px;background:rgba(255,255,255,.035)}.stack-layer b{font-size:12px;letter-spacing:.06em;color:#b8d7c0}.stack-layer strong{display:block;font-size:15px}.stack-layer p{margin:4px 0 0;font-size:12px;line-height:1.4;opacity:.7}.stack-layer.wide{grid-column:1/-1}
+.schema{width:100%;border-collapse:collapse;font-size:12px;margin-top:12px}.schema th,.schema td{padding:9px 10px;text-align:left;border-bottom:1px solid rgba(255,255,255,.12);vertical-align:top}.schema th{font-size:10px;letter-spacing:.08em;opacity:.65}.schema td:first-child{font-weight:700;white-space:nowrap}.screen-list{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px}.screen-item{padding:16px;border:1px solid rgba(255,255,255,.13);border-radius:13px;background:rgba(255,255,255,.035)}.screen-item b{display:block;font-size:13px;margin:7px 0}.screen-item p{font-size:12px;line-height:1.5;opacity:.72;margin:0}.screen-item span{font-size:10px;opacity:.55;letter-spacing:.08em}
+@media(max-width:850px){.map-lane{grid-template-columns:1fr}.map-nodes{overflow-x:auto;padding-bottom:5px}.map-node{min-width:145px}.detail-grid,.stack{grid-template-columns:1fr}.stack-layer.wide{grid-column:auto}.screen-list{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){.stack-layer{grid-template-columns:1fr}.screen-list{grid-template-columns:1fr}.map-arrow{flex-basis:10px}}
+</style>
+
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#cover"><span class="brand-mark">B</span><span>BONUM FOOD <i>/ DIGITAL</i></span></a>
+  <div class="top-right"><span>ПИЛОТНЫЙ MVP · ПЛАН РЕАЛИЗАЦИИ</span><b id="counter">01 / 12</b></div>
+</header>
+
+<main id="presentation">
+  <!-- 01. COVER -->
+  <section class="slide cover" id="cover">
+    <div class="cover-grid">
+      <div class="cover-copy">
+        <p class="eyebrow"><i></i> BONUM FOOD · DIGITAL TRANSFORMATION</p>
+        <p class="overline">ПРОДУКТОВАЯ СТРАТЕГИЯ · ПИЛОТНЫЙ ЗАПУСК</p>
+        <h1>Единая система<br>управления<br><em>пищевым производством</em></h1>
+        <p class="lead">От бесконтрольного движения между участками — к единой цепочке, в которой каждая передача, приёмка и потеря зафиксированы и объяснимы.</p>
+        <div class="cover-meta"><span>● Фокус первого MVP — контроль движения</span><span>ДЕКАБРЬ 2026</span></div>
+      </div>
+      <div class="orbit-visual" aria-hidden="true">
+        <div class="orbit orbit-a"></div><div class="orbit orbit-b"></div>
+        <div class="core"><small>BONUM</small><b>BF</b><span>сквозной<br>контроль</span></div>
+        <div class="node n1"><b>01 · СЫРЬЁ</b><small>приёмка · партия</small></div>
+        <div class="node n2"><b>02 · УЧАСТОК</b><small>получение · работа</small></div>
+        <div class="node n3"><b>03 · ПЕРЕДАЧА</b><small>отправка · приёмка</small></div>
+        <div class="node n4"><b>04 · СЛЕДУЮЩИЙ ЭТАП</b><small>факт · расхождения</small></div>
+        <p class="orbit-caption">КАЖДЫЙ ЭТАП · ПОДТВЕРЖДЁННОЕ ДВИЖЕНИЕ</p>
+      </div>
+    </div>
+    <div class="cover-foot"><span>01 — 12</span><span>ВНУТРЕННИЙ ПРОДУКТ BONUM FOOD</span><span>ЛИСТАЙТЕ ВНИЗ ↓</span></div>
+  </section>
+
+  <!-- 02. DISCOVERY INSIGHT -->
+  <section class="slide" id="discovery">
+    <div class="section-head"><span>02 / ЧТО ПОКАЗАЛО ОБСЛЕДОВАНИЕ</span><span>ОДНА ПОВТОРЯЮЩАЯСЯ ПРОБЛЕМА</span></div>
+    <div class="intro-row">
+      <div><p class="eyebrow">ГЛАВНЫЙ ВЫВОД</p><h2>Разные руководители говорят<br><em>об одном и том же.</em></h2></div>
+      <p class="intro-text">Производство, качество, операционное и финансовое управление смотрят на процесс с разных сторон, но повторяют одну мысль: движение сырья и продукции между этапами недостаточно контролируется.</p>
+    </div>
+    <div class="issue-grid">
+      <article><span>01</span><div><h3>Производство</h3><p>Сырьё поступает в общий оборот, его дальнейшее движение между участками трудно восстановить.</p></div></article>
+      <article><span>02</span><div><h3>Контроль качества</h3><p>Не хватает полной информации о поступлении сырья, выдаче в производство и использовании партий.</p></div></article>
+      <article><span>03</span><div><h3>Операционное управление</h3><p>Нет надёжной картины, кто и сколько получил, произвёл, передал и принял на следующем этапе.</p></div></article>
+      <article><span>04</span><div><h3>Финансовое управление</h3><p>Нужен сквозной учёт движения между цехами и понимание, где возникают ошибки и потери.</p></div></article>
+    </div>
+    <div class="insight"><b>↗︎</b><p><strong>Это не четыре отдельных запроса.</strong> Это одна системная проблема: между этапами производства нет непрерывной, подтверждаемой цепочки движения.</p></div>
+    <p class="fine">Вывод сформирован по результатам интервью с руководителями производства, отдела качества, операционного и финансового управления.</p>
+  </section>
+
+  <!-- 03. AS IS -->
+  <section class="slide" id="asis">
+    <div class="section-head"><span>03 / КАК РАБОТАЕТ СЕЙЧАС</span><span>AS-IS · ТЕКУЩАЯ МОДЕЛЬ</span></div>
+    <div class="intro-row"><div><p class="eyebrow">ТЕКУЩИЙ ПРОЦЕСС</p><h2>Продукт движется.<br><em>Контроль за ним теряется.</em></h2></div><p class="intro-text">Операции физически выполняются, но информация о передаче и фактическом получении не всегда фиксируется в едином порядке. Часть сведений находится в таблицах, бумажных записях и сообщениях.</p></div>
+    <div class="map-wrap">
+      <div class="map-lane"><div class="map-lane-name"><b>ФИЗИЧЕСКИЙ ПОТОК</b><small>Что происходит с продуктом в цехе</small></div><div class="map-nodes">
+        <div class="map-node"><small>01 · СКЛАД</small><strong>Сырьё принято</strong><p>Партия и количество зафиксированы в доступном источнике.</p></div><div class="map-arrow">→</div>
+        <div class="map-node"><small>02 · ВЫДАЧА</small><strong>Передано в цех</strong><p>Материал физически перемещается на участок.</p></div><div class="map-arrow">→</div>
+        <div class="map-node"><small>03 · УЧАСТОК А</small><strong>Обработка</strong><p>Выполняется производственная операция.</p></div><div class="map-arrow">→</div>
+        <div class="map-node"><small>04 · УЧАСТОК Б</small><strong>Следующая операция</strong><p>Продукт принимают и продолжают обработку.</p></div><div class="map-arrow">→</div>
+        <div class="map-node"><small>05 · ФИНИШ</small><strong>Готовая продукция</strong><p>Продукт поступает на следующий этап.</p></div>
+      </div></div>
+      <div class="map-lane"><div class="map-lane-name"><b>ИНФОРМАЦИЯ</b><small>Как восстанавливается движение</small></div><div class="map-nodes">
+        <div class="map-node bad"><small>РАЗНЫЕ ФОРМЫ</small><strong>Запись о приёмке</strong><p>Данные могут быть в журнале или таблице.</p></div><div class="map-arrow">↘</div>
+        <div class="map-node bad"><small>РУЧНОЙ УЧЁТ</small><strong>Выдача</strong><p>Нет единого подтверждения отправки и получения.</p></div><div class="map-arrow">↘</div>
+        <div class="map-node bad"><small>РАЗНЫЕ ИСТОЧНИКИ</small><strong>Факт участка</strong><p>Сведения собираются отдельно и не всегда связаны.</p></div><div class="map-arrow">↘</div>
+        <div class="map-node bad"><small>НЕТ СВЕРКИ</small><strong>Приёмка</strong><p>Разница может выясняться постфактум.</p></div><div class="map-arrow">↘</div>
+        <div class="map-node bad"><small>РУЧНОЙ ПОИСК</small><strong>Итог</strong><p>Историю приходится собирать по людям и документам.</p></div>
+      </div></div>
+    </div>
+    <div class="map-note"><strong>Где именно разрыв:</strong> физическое движение продолжается, но нет обязательной единой цифровой операции, которая связывает отправителя, получателя, партию, отправленное и принятое количество.</div>
+    <div class="map-legend"><span><i class="legend-dot grey"></i>Физическое движение продукта</span><span><i class="legend-dot"></i>Место, где информация может разрываться</span></div>
+    <div class="scope-grid">
+      <article><h3>Что в итоге происходит</h3><ul><li>Не всегда известно, кто отвечает за продукт на конкретном этапе.</li><li>Количество переданного и фактически принятого может различаться.</li><li>Брак, остатки и использование продукции не всегда привязаны к этапу возникновения.</li><li>Чтобы восстановить картину, приходится собирать сведения из разных источников.</li></ul></article>
+      <article class="later"><h3>Чего нельзя уверенно определить</h3><ul><li>Где именно возникло расхождение.</li><li>На каком этапе и по какой причине появились потери.</li><li>Кто передал продукт и кто подтвердил его получение.</li><li>Какой фактический остаток находится на каждом этапе.</li></ul></article>
+    </div>
+    <!-- <p class="fine">Это обобщённая модель по интервью, а не утверждение, что каждая операция на каждом участке сейчас выполняется именно так. Детали маршрута уточняются при проектировании пилота.</p> -->
+  </section>
+
+  <!-- 04. ROOT PROBLEM -->
+  <section class="slide" id="problem">
+    <div class="section-head"><span>04 / В ЧЁМ КОРЕНЬ ПРОБЛЕМЫ</span><span>НЕ ХВАТАЕТ ПОДТВЕРЖДЁННОЙ ПЕРЕДАЧИ</span></div>
+    <div class="intro-row"><div><p class="eyebrow">КЛЮЧЕВОЙ РАЗРЫВ</p><h2>Передали — ещё не значит,<br><em>что приняли.</em></h2></div><p class="intro-text">Важно не просто записать, что продукт покинул один участок. Нужно получить подтверждение от следующего участка: что именно и в каком количестве он фактически получил.</p></div>
+    <div class="route">
+      <div><small>ОТПРАВИТЕЛЬ</small><b>Передал 100 кг</b><span>Фиксирует номенклатуру, партию и количество</span></div><i>→</i>
+      <div><small>ПОЛУЧАТЕЛЬ</small><b>Принял 96 кг</b><span>Подтверждает фактическое получение</span></div><i>→</i>
+      <div><small>СИСТЕМА</small><b>Расхождение 4 кг</b><span>Сохраняет разницу и требует указать её статус</span></div>
+    </div>
+    <div class="insight"><b>!</b><p><strong>Главный принцип будущей системы:</strong> передача считается завершённой после подтверждения получателя. Если есть расхождение, оно фиксируется как отдельное событие и не исчезает между участками.</p></div>
+    <div class="outcome-strip"><div><b>КТО?</b><span>Отправитель и получатель</span></div><div><b>ЧТО?</b><span>Материал, продукт, партия</span></div><div><b>СКОЛЬКО?</b><span>Передано и принято</span></div><div><b>ЧТО ПРОИЗОШЛО?</b><span>Расхождение и его причина</span></div></div>
+  </section>
+
+  <!-- 05. TO BE -->
+  <section class="slide" id="tobe">
+    <div class="section-head"><span>05 / КАК ДОЛЖНО БЫТЬ</span><span>TO-BE · ЦЕЛЕВАЯ МОДЕЛЬ</span></div>
+    <div class="intro-row"><div><p class="eyebrow">ЕДИНЫЙ ПОРЯДОК РАБОТЫ</p><h2>Каждый этап знает,<br><em>что он получил и что передал.</em></h2></div><p class="intro-text">ЕСУПП связывает участки не только общей информацией, но и единым правилом: любое движение фиксируется, подтверждается второй стороной и сохраняется в истории.</p></div>
+    <div class="map-wrap">
+      <div class="map-lane"><div class="map-lane-name"><b>ФИЗИЧЕСКИЙ ПОТОК</b><small>Продукт движется по маршруту</small></div><div class="map-nodes">
+        <div class="map-node good"><small>01 · СКЛАД</small><strong>Выдана партия</strong><p>Зафиксированы номенклатура, партия и количество.</p></div><div class="map-arrow">→</div>
+        <div class="map-node good"><small>02 · УЧАСТОК А</small><strong>Получено и обработано</strong><p>Участок фиксирует факт операции и результат.</p></div><div class="map-arrow">→</div>
+        <div class="map-node good"><small>03 · ПЕРЕДАЧА</small><strong>Отправлено дальше</strong><p>Создана связанная операция передачи.</p></div><div class="map-arrow">→</div>
+        <div class="map-node good"><small>04 · УЧАСТОК Б</small><strong>Принято фактически</strong><p>Получатель сверяет и подтверждает количество.</p></div><div class="map-arrow">→</div>
+        <div class="map-node good"><small>05 · ФИНИШ</small><strong>Результат маршрута</strong><p>Видны выпуск, остаток и отклонения.</p></div>
+      </div></div>
+      <div class="map-lane"><div class="map-lane-name"><b>ЦИФРОВАЯ ЦЕПОЧКА</b><small>Что фиксирует ЕСУПП на каждом шаге</small></div><div class="map-nodes">
+        <div class="map-node"><small>СОБЫТИЕ 01</small><strong>Приёмка / выдача</strong><p>Кто, когда, что и из какой партии.</p></div><div class="map-arrow">→</div>
+        <div class="map-node"><small>СОБЫТИЕ 02</small><strong>Факт операции</strong><p>Получено, обработано, осталось, выбыло.</p></div><div class="map-arrow">→</div>
+        <div class="map-node"><small>СОБЫТИЕ 03</small><strong>Передача</strong><p>Отправитель, получатель, количество, статус.</p></div><div class="map-arrow">→</div>
+        <div class="map-node good"><small>СОБЫТИЕ 04</small><strong>Подтверждение</strong><p>Принятое количество и результат сверки.</p></div><div class="map-arrow">→</div>
+        <div class="map-node good"><small>СОБЫТИЕ 05</small><strong>История маршрута</strong><p>Единая лента операций и расхождений.</p></div>
+      </div></div>
+    </div>
+    <div class="map-note"><strong>Правило закрытия передачи:</strong> статус «Принято» появляется только после действия получателя. Если отправлено 100 кг, а принято 96 кг, система сохраняет 100 кг, 96 кг и расхождение 4 кг — исходная запись не перезаписывается.</div>
+    <div class="principle-grid">
+      <article><span>01</span><b>↔</b><h3>Две стороны операции</h3><p>Отправитель оформляет передачу, получатель подтверждает фактическое получение.</p></article>
+      <article><span>02</span><b>◷</b><h3>История событий</h3><p>Сохраняются время, сотрудники, количества, статусы и причины корректировок.</p></article>
+      <article><span>03</span><b>!</b><h3>Расхождения видны</h3><p>Разница между отправкой и приёмкой не теряется и требует обработки.</p></article>
+    </div>
+  </section>
+
+  <!-- 06. PILOT -->
+  
+<section class="slide" id="pilot">
+  <div class="section-head">
+    <span>06 / ПЕРВЫЙ ЭТАП РАЗРАБОТКИ</span>
+    <span>ПАРАЛЛЕЛЬНАЯ СИСТЕМА · ПРОВЕРКА НА ПРАКТИКЕ</span>
+  </div>
+
+  <div class="intro-row">
+    <div>
+      <p class="eyebrow">СНАЧАЛА ПРОВЕРЯЕМ — ПОТОМ ИНТЕГРИРУЕМ</p>
+      <h2>Создаём независимую систему.<br><em>Проверяем её на реальном производстве.</em></h2>
+    </div>
+    <p class="intro-text">
+      На первом этапе ЕСУПП будет работать параллельно с существующими инструментами учёта, без прямой зависимости от 1С. Это позволит проверить логику системы в реальных условиях, не вмешиваясь в действующие процессы.
+    </p>
+  </div>
+
+  <div class="route pilot-route">
+    <div>
+      <small>01 · РАЗРАБОТКА</small>
+      <b>Самостоятельная ЕСУПП</b>
+      <span>Создаём отдельную систему с собственной базой данных, справочниками и логикой операций.</span>
+    </div>
+    <i>→</i>
+    <div>
+      <small>02 · ПАРАЛЛЕЛЬНАЯ РАБОТА</small>
+      <b>Реальные операции</b>
+      <span>Сотрудники фиксируют передачи, приёмку и фактические количества в ЕСУПП параллельно с действующим учётом.</span>
+    </div>
+    <i>→</i>
+    <div>
+      <small>03 · СРАВНЕНИЕ</small>
+      <b>Проверка результатов</b>
+      <span>Сопоставляем данные, выявляем расхождения, проверяем корректность учёта и удобство работы.</span>
+    </div>
+    <i>→</i>
+    <div>
+      <small>04 · СЛЕДУЮЩИЙ ЭТАП</small>
+      <b>Подготовка интеграции</b>
+      <span>После подтверждения работоспособности определяем необходимый обмен данными с 1С и другими системами.</span>
+    </div>
+  </div>
+
+  <div class="definition">
+    <b>ГЛАВНАЯ ЗАДАЧА ПЕРВОГО ЭТАПА</b>
+    <p>Убедиться, что ЕСУПП действительно обеспечивает прозрачный контроль движения сырья и продукции между участками: фиксирует передачи, подтверждает приёмку, выявляет расхождения и сохраняет достоверную историю операций.</p>
+  </div>
+
+  <p class="fine">
+    Параллельный режим позволит проверить систему без вмешательства в действующий контур учёта. Порядок фиксации операций и сверки данных согласовывается с производством.
+  </p>
+</section>
+
+
+  <!-- 07. OPERATION SCENARIO -->
+  <section class="slide" id="mvp-scope">
+    <div class="section-head"><span>07 / КАК БУДЕТ РАБОТАТЬ ОПЕРАЦИЯ</span><span>КОНКРЕТНЫЙ СЦЕНАРИЙ MVP</span></div>
+    <div class="intro-row"><div><p class="eyebrow">ПРИМЕР ПЕРЕДАЧИ</p><h2>Одна операция.<br><em>Два подтверждения.</em></h2></div><p class="intro-text">Пилот начинается с простой сущности — передачи между двумя ответственными. Ниже пример того, что увидит сотрудник и что сохранит система.</p></div>
+    <div class="detail-grid">
+      <div class="mock-screen"><div class="mock-top"><span>ЕСУПП / ПЕРЕДАЧИ</span><span>ОПЕРАЦИЯ № TR-000184</span></div><div class="mock-body"><div class="mock-title">Новая передача</div><div class="mock-fields"><div class="mock-field"><small>ОТКУДА</small><b>Склад сырья</b></div><div class="mock-field"><small>КУДА</small><b>Участок А</b></div><div class="mock-field"><small>НОМЕНКЛАТУРА</small><b>Сырьё / позиция пилота</b></div><div class="mock-field"><small>ПАРТИЯ</small><b>LOT-2026-001</b></div><div class="mock-field"><small>ОТПРАВЛЕНО</small><b>100,00 кг</b></div><div class="mock-field"><small>ОТПРАВИТЕЛЬ</small><b>Сотрудник склада</b></div></div><span class="mock-status">ОЖИДАЕТ ПОДТВЕРЖДЕНИЯ ПОЛУЧАТЕЛЯ</span></div></div>
+      <div class="detail-card"><h3>Последовательность действий</h3><ul><li><b>1. Отправитель:</b> выбирает участок-получатель, номенклатуру, партию и вводит фактическое количество.</li><li><b>2. Система:</b> создаёт передачу со статусом «Ожидает приёмки».</li><li><b>3. Получатель:</b> открывает входящие передачи, сверяет продукт и вводит фактически принятое количество.</li><li><b>4. Система:</b> сравнивает значения и закрывает операцию либо создаёт расхождение.</li></ul><p><b>Пример:</b> отправлено 100 кг, принято 96 кг — система фиксирует отклонение 4 кг и не позволяет потерять исходные значения.</p></div>
+    </div>
+    <div class="outcome-strip"><div><b>ЧТО ХРАНИМ</b><span>Отправлено / принято</span></div><div><b>КТО</b><span>Отправитель / получатель</span></div><div><b>КОГДА</b><span>Время каждого действия</span></div><div><b>СТАТУС</b><span>Ожидает / принято / расхождение</span></div></div>
+  </section>
+
+  <!-- 08. DATA MODEL -->
+  <section class="slide" id="data-model">
+    <div class="section-head"><span>08 / ЧТО БУДЕТ ХРАНИТЬ СИСТЕМА</span><span>ОСНОВА ДАННЫХ MVP</span></div>
+    <div class="intro-row"><div><p class="eyebrow">МОДЕЛЬ ДАННЫХ</p><h2>Не просто таблица движений.<br><em>Связанные производственные события.</em></h2></div><p class="intro-text">Каждая передача связана с конкретной партией, участками и сотрудниками. Приёмка и расхождение — отдельные записи, а не исправление исходной передачи.</p></div>
+    <div class="detail-grid">
+      <div class="detail-card"><h3>Основные сущности базы данных</h3><table class="schema"><thead><tr><th>СУЩНОСТЬ</th><th>ЧТО СОДЕРЖИТ</th></tr></thead><tbody>
+      <tr><td>users</td><td>Сотрудник, роль, активность, доступные участки.</td></tr>
+      <tr><td>sites</td><td>Склад, цех, производственный участок или зона.</td></tr>
+      <tr><td>items</td><td>Номенклатура и базовая единица измерения.</td></tr>
+      <tr><td>batches</td><td>Партия, дата/срок годности и связь с номенклатурой.</td></tr>
+      <tr><td>transfers</td><td>Откуда, куда, отправитель, получатель, время и статус.</td></tr>
+      <tr><td>transfer_items</td><td>Позиция, партия, количество отправки.</td></tr>
+      <tr><td>receipts</td><td>Фактическое количество, кто и когда подтвердил.</td></tr>
+      <tr><td>discrepancies</td><td>Разница, причина, ответственный и статус разбора.</td></tr>
+      <tr><td>production_events</td><td>Получено, обработано, передано, остаток, потери.</td></tr>
+      <tr><td>audit_log</td><td>Кто и когда создал/изменил запись; история действий.</td></tr>
+      </tbody></table></div>
+      <div class="detail-card"><h3>Ключевые связи</h3><p><b>Партия → передача → приёмка → следующая операция.</b></p><p>Одна передача может содержать несколько позиций. Каждая позиция относится к номенклатуре и, если применимо, к партии.</p><p>Приёмка ссылается на исходную передачу. Расхождение ссылается на конкретную позицию передачи и приёмки.</p><p>Все действия привязаны к пользователю и времени. Корректировки сохраняются отдельными событиями с причиной.</p><div class="map-note"><strong>Архитектурное правило:</strong> не переписываем «отправлено 100» на «принято 96». Храним оба факта и рассчитываем разницу. Это основа достоверной истории.</div></div>
+    </div>
+  </section>
+
+  <!-- 09. TECH STACK -->
+  <section class="slide" id="architecture">
+    <div class="section-head"><span>09 / ТЕХНИЧЕСКАЯ АРХИТЕКТУРА</span><span>ПРЕДЛОЖЕНИЕ ДЛЯ ПИЛОТА</span></div>
+    <div class="intro-row"><div><p class="eyebrow">ТЕХНОЛОГИЧЕСКИЙ СТЕК</p><h2>Простое веб-приложение.<br><em>Python на серверной стороне.</em></h2></div><p class="intro-text">Для MVP предлагаю модульный монолит: один backend на Python, одна база данных и простой веб-интерфейс на знакомых веб-технологиях. Это позволит быстрее собрать пилот и не тратить время на лишнюю инфраструктуру.</p></div>
+    <div class="stack">
+      <div class="stack-layer"><b>FRONTEND</b><div><strong>HTML5 + CSS3 + JavaScript + Bootstrap 5</strong><p>Адаптивные рабочие экраны для планшета и компьютера; формы передачи, приёмки и список задач. Без тяжёлого frontend-фреймворка на старте.</p></div></div>
+      <div class="stack-layer"><b>BACKEND</b><div><strong>Python 3.12+ · FastAPI</strong><p>REST API, бизнес-правила, проверка прав, расчёт расхождений и статусов.</p></div></div>
+      <div class="stack-layer"><b>DATA ACCESS</b><div><strong>SQLAlchemy 2 + Pydantic</strong><p>ORM-модели, валидация входных данных и схемы API.</p></div></div>
+      <div class="stack-layer"><b>DATABASE</b><div><strong>PostgreSQL</strong><p>Партии, передачи, приёмки, события, пользователи и журнал изменений.</p></div></div>
+      <div class="stack-layer"><b>MIGRATIONS / TESTS</b><div><strong>Alembic + Pytest</strong><p>Версионирование структуры БД и автоматические тесты бизнес-сценариев.</p></div></div>
+      <div class="stack-layer"><b>DEPLOYMENT</b><div><strong>Docker Compose + Nginx</strong><p>Развёртывание на согласованном Linux-сервере, HTTPS, резервное копирование БД.</p></div></div>
+      <div class="stack-layer wide"><b>ОБМЕН ДАННЫМИ</b><div><strong>REST API · JSON</strong><p>FastAPI отдаёт данные интерфейсу через API. Позже через тот же API можно подключить 1С, сканеры, весы и другие системы — после определения конкретных сценариев интеграции.</p></div></div>
+    </div>
+    <div class="map-note"><strong>Почему без Redis, Kafka и микросервисов:</strong> пилотный контур не требует отдельной очереди сообщений или распределённой архитектуры. Сначала проверяем производственный процесс и модель данных; усложняем инфраструктуру только при подтверждённой необходимости.</div>
+    <p class="fine">Стек — техническое предложение для согласования. Перед разработкой отдельно проверяются требования ИБ, серверная инфраструктура, резервное копирование, доступность сети в цехе и правила доступа сотрудников.</p>
+  </section>
+
+  <!-- 10. APPLICATION SCREENS -->
+  <section class="slide" id="screens">
+    <div class="section-head"><span>10 / ЧТО УВИДЯТ СОТРУДНИКИ</span><span>МИНИМАЛЬНЫЙ НАБОР ЭКРАНОВ</span></div>
+    <div class="section-title"><p class="eyebrow">ИНТЕРФЕЙС ПИЛОТА</p><h2>Не перегружаем цех.<br><em>Каждому — только его действия.</em></h2></div>
+    <div class="screen-list">
+      <article class="screen-item"><span>ЭКРАН 01 · ОТПРАВИТЕЛЬ</span><b>Создать передачу</b><p>Выбрать участок-получатель, номенклатуру, партию, единицу измерения и количество. Подтвердить отправку.</p></article>
+      <article class="screen-item"><span>ЭКРАН 02 · ПОЛУЧАТЕЛЬ</span><b>Входящие передачи</b><p>Список ожидающих операций. Открыть передачу, сверить позиции и указать принятое количество.</p></article>
+      <article class="screen-item"><span>ЭКРАН 03 · ПОЛУЧАТЕЛЬ</span><b>Зафиксировать расхождение</b><p>Указать фактическое количество, тип отклонения и комментарий. Не закрывать разницу молча.</p></article>
+      <article class="screen-item"><span>ЭКРАН 04 · МАСТЕР</span><b>Контроль участка</b><p>Передачи на участке, незакрытые приёмки, расхождения и текущие ответственные.</p></article>
+      <article class="screen-item"><span>ЭКРАН 05 · РУКОВОДИТЕЛЬ</span><b>История маршрута</b><p>Просмотр пути партии: все передачи, приёмки, производственные события и отклонения.</p></article>
+      <article class="screen-item"><span>ЭКРАН 06 · АДМИНИСТРАТОР</span><b>Справочники и доступы</b><p>Сотрудники, роли, участки, номенклатура, единицы измерения и настройки пилотного маршрута.</p></article>
+    </div>
+    <div class="metric-banner"><small>ПРИНЦИП ИНТЕРФЕЙСА</small><p>Одна операция — один понятный экран. Крупные элементы управления, минимум обязательных полей, быстрый выбор из справочников.</p></div>
+  </section>
+
+  <!-- 11. BUILD PLAN -->
+  <section class="slide" id="roadmap">
+    <div class="section-head"><span>11 / КАК БУДЕМ РАЗРАБАТЫВАТЬ</span><span>ПОСЛЕДОВАТЕЛЬНОСТЬ РАБОТ</span></div>
+    <div class="section-title"><p class="eyebrow">ПЛАН РЕАЛИЗАЦИИ</p><h2>Сначала вертикальный сценарий.<br><em>Потом расширение.</em></h2></div>
+    <div class="roadmap">
+      <article><div>ШАГ 01<small>ОПИСАНИЕ</small></div><b>01</b><section><h3>Зафиксировать пилотный маршрут</h3><p>Выбрать продукт, участки, ответственных, точки фактического измерения, единицы учёта и исключения.</p><small>АРТЕФАКТ: КАРТА ПРОЦЕССА И БИЗНЕС-ПРАВИЛА</small></section></article>
+      <article><div>ШАГ 02<small>ПРОЕКТИРОВАНИЕ</small></div><b>02</b><section><h3>Утвердить модель данных и интерфейсы</h3><p>Согласовать сущности, статусы, роли, поля операций, макеты экранов и критерии приёмки.</p><small>АРТЕФАКТ: ER-МОДЕЛЬ, API-КОНТРАКТЫ, ПРОТОТИПЫ</small></section></article>
+      <article><div>ШАГ 03<small>РАЗРАБОТКА ОСНОВЫ</small></div><b>03</b><section><h3>Поднять приложение и справочники</h3><p>Создать backend на FastAPI, PostgreSQL, авторизацию, роли, справочники и журнал действий.</p><small>АРТЕФАКТ: РАБОЧИЙ КАРКАС СИСТЕМЫ</small></section></article>
+      <article><div>ШАГ 04<small>ОСНОВНОЙ СЦЕНАРИЙ</small></div><b>04</b><section><h3>Реализовать передачу и приёмку</h3><p>Создание передачи, подтверждение получателем, расчёт расхождений, статусы и история.</p><small>АРТЕФАКТ: СКВОЗНОЙ СЦЕНАРИЙ ОТ ОТПРАВКИ ДО ПРИЁМКИ</small></section></article>
+      <article><div>ШАГ 05<small>ПРОВЕРКА</small></div><b>05</b><section><h3>Проверить в реальной смене</h3><p>Пройти штатный сценарий и исключения, обучить участников, собрать обратную связь и устранить препятствия.</p><small>АРТЕФАКТ: ПИЛОТ В ЦЕХЕ И РЕШЕНИЕ О МАСШТАБИРОВАНИИ</small></section></article>
+    </div>
+    <div class="warning"><b>!</b><p><strong>Сроки оцениваем после выбора маршрута и фиксации правил.</strong> Отдельно проверяем, где будут работать планшеты, как сотрудники входят в систему и что происходит при временном отсутствии сети.</p></div>
+  </section>
+
+  <!-- 12. ACCEPTANCE -->
+  <section class="slide final" id="decision">
+    <div class="section-head"><span>12 / ЧТО СЧИТАЕМ ГОТОВЫМ MVP</span><span>КРИТЕРИИ ПРИЁМКИ И РЕШЕНИЯ</span></div>
+    <div class="final-grid">
+      <div><p class="eyebrow">РЕЗУЛЬТАТ ПИЛОТА</p><h2>Пилот готов,<br><em>когда маршрут прозрачен.</em></h2><p class="final-lead">На выбранном маршруте система должна позволять пройти полный цикл передачи и приёмки без ручного восстановления истории по разным источникам.</p>
+      <div class="detail-card"><h3>В MVP не включаем</h3><p>Полное планирование производства, полноценный складской контур, сложный расчёт себестоимости, BI-платформу и массовые интеграции. Это следующие этапы после проверки базового механизма.</p></div></div>
+      <div class="decisions">
+        <article><b>01</b><div><h3>Передача создаётся</h3><p>Есть отправитель, получатель, участок, номенклатура, партия, количество и время.</p></div></article>
+        <article><b>02</b><div><h3>Приёмка подтверждается</h3><p>Получатель самостоятельно указывает фактическое количество и фиксирует факт получения.</p></div></article>
+        <article><b>03</b><div><h3>Расхождение не теряется</h3><p>Разница сохраняется, получает причину, статус и ответственного за разбор.</p></div></article>
+        <article><b>04</b><div><h3>История восстанавливается</h3><p>По партии видны все связанные передачи, приёмки, операции и корректировки.</p></div></article>
+        <article><b>05</b><div><h3>Сотрудники используют систему</h3><p>Основные действия выполняются в момент события, без параллельного дублирования учёта.</p></div></article>
+      </div>
+    </div>
+    <div class="closing"><span class="brand-mark">B</span><div><strong>Сначала создаём работающий механизм подтверждённой передачи.</strong><small>Проверяем его на одном маршруте Bonum Food и только затем расширяем на остальные процессы.</small></div><em>BONUM FOOD · 2026</em></div>
+  </section>
+</main>
+
+<nav class="dots" id="dots" aria-label="Навигация по слайдам"></nav>
+<div class="progress"><span id="progress"></span></div>
+<div class="controls"><button id="prev" aria-label="Предыдущий слайд">↑</button><button id="next" aria-label="Следующий слайд">↓</button></div>
+<script src="js/script.js"></script>
+</body>
+</html>
